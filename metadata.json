@@ -1,0 +1,8 @@
+{
+  "name": "HSE K3 — Sistem Manajemen APD & Audit SMK3",
+  "description": "Aplikasi web manajemen Alat Pelindung Diri (APD), audit SMK3 PP No. 50/2012 & ISO 45001 dengan sinkronisasi langsung ke Google Sheets dan Google Drive.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

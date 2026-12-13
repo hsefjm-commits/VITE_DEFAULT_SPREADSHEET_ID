@@ -1,0 +1,864 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>HSE K3 — Sistem Manajemen APD & Audit SMK3</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+  <style>
+    :root {
+      --hse-navy: #0B3954;
+      --hse-teal: #087E8B;
+      --hse-amber: #FFB400;
+      --hse-bg: #F4F6F9;
+    }
+    body {
+      background-color: var(--hse-bg);
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      color: #1a202c;
+    }
+    .navbar-hse {
+      background: linear-gradient(90deg, var(--hse-navy) 0%, var(--hse-teal) 100%);
+    }
+    .card-kpi {
+      border-left: 5px solid var(--hse-teal);
+      border-radius: 10px;
+    }
+    .badge-role {
+      background-color: var(--hse-amber);
+      color: #111827;
+      font-weight: 700;
+    }
+    .nav-tabs .nav-link.active {
+      font-weight: 600;
+      color: var(--hse-navy);
+      border-top: 3px solid var(--hse-teal);
+    }
+    /* Mode Layar TV Lobby */
+    body.lobby-mode .app-shell { display: none; }
+    body:not(.lobby-mode) .lobby-shell { display: none; }
+    .lobby-shell {
+      min-height: 100vh;
+      background: #071e2b;
+      color: #ffffff;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    .lobby-header {
+      background: linear-gradient(90deg, var(--hse-navy), var(--hse-teal));
+      padding: 14px 28px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .lobby-ticker {
+      background: var(--hse-amber);
+      color: #111827;
+      font-weight: 700;
+      padding: 8px 16px;
+      font-size: 0.95rem;
+    }
+  </style>
+</head>
+<body>
+
+<!-- ==================== TAMPILAN UTAMA WEB APP ==================== -->
+<div class="app-shell">
+  <nav class="navbar navbar-dark navbar-hse px-4 py-2 shadow-sm">
+    <div class="d-flex align-items-center gap-2">
+      <span class="navbar-brand fw-bold mb-0">🛡️ HSE K3 — SISTEM MANAJEMEN APD (SMK3 & ISO 45001)</span>
+      <span id="modeBadge" class="badge bg-light text-dark small">Mendeteksi Mode...</span>
+    </div>
+    <div class="d-flex align-items-center gap-2 text-white flex-wrap">
+      <span id="userInfo" class="small">Memuat sesi...</span>
+      <span id="userRoleBadge" class="badge badge-role">ROLE</span>
+      <button type="button" onclick="toggleLobbyMode(true)" class="btn btn-sm btn-outline-light">📺 Layar TV Lobby</button>
+    </div>
+  </nav>
+
+  <div class="container-fluid px-4 py-3">
+    <ul class="nav nav-tabs mb-3" id="mainTabs" role="tablist">
+      <li class="nav-item"><button class="nav-link active" data-bs-toggle="tab" data-bs-target="#tabDashboard">📊 Rekap Cut-Off (1–31)</button></li>
+      <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tabMasuk">📥 Stok Masuk & Riksama (6.1.6)</button></li>
+      <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tabKeluar">📤 Distribusi APD (6.1.7–6.1.8)</button></li>
+      <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tabPenarikan" onclick="loadRekapPenarikan()">♻️ Penarikan APD Lama (6.1.8)</button></li>
+      <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tabPdf" onclick="loadDaftarPdf()">📄 Cetak PDF Resmi</button></li>
+      <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tabAdmin">⚙️ Kuota (1x/2x) & Audit Log</button></li>
+    </ul>
+
+    <div class="tab-content">
+      <!-- TAB 1: DASHBOARD & REKAP CUT-OFF TANGGAL 1-31 -->
+      <div class="tab-pane fade show active" id="tabDashboard">
+        <div class="card p-3 mb-3 shadow-sm border-0">
+          <div class="row g-2 align-items-end">
+            <div class="col-md-2">
+              <label class="form-label fw-bold small">Bulan Cut-Off (1–31)</label>
+              <input type="month" id="fltBulan" class="form-control form-control-sm">
+            </div>
+            <div class="col-md-2">
+              <label class="form-label fw-bold small">Departemen</label>
+              <select id="fltDept" class="form-select form-select-sm"><option value="SEMUA">SEMUA</option></select>
+            </div>
+            <div class="col-md-3">
+              <label class="form-label fw-bold small">Unit Kerja</label>
+              <select id="fltUnit" class="form-select form-select-sm"><option value="SEMUA">SEMUA</option></select>
+            </div>
+            <div class="col-md-2">
+              <label class="form-label fw-bold small">Kode OK</label>
+              <select id="fltOk" class="form-select form-select-sm"><option value="SEMUA">SEMUA</option></select>
+            </div>
+            <div class="col-md-3 d-flex gap-1">
+              <button type="button" onclick="loadDashboard()" class="btn btn-primary btn-sm w-50">🔍 Filter</button>
+              <button type="button" onclick="cetakPdfRekapCutoff()" class="btn btn-outline-dark btn-sm w-50">🖨️ PDF Rekap</button>
+            </div>
+          </div>
+          <div id="boxPdfRekapLink" class="mt-2 small"></div>
+        </div>
+
+        <div class="row g-3 mb-3">
+          <div class="col-md-3"><div class="card card-kpi p-3 bg-white shadow-sm border-0"><div class="small text-muted">Masuk (Tgl 1–31)</div><h4 id="kpiMasuk" class="fw-bold text-success mb-0">0</h4></div></div>
+          <div class="col-md-3"><div class="card card-kpi p-3 bg-white shadow-sm border-0"><div class="small text-muted">Keluar (Tgl 1–31)</div><h4 id="kpiKeluar" class="fw-bold text-primary mb-0">0</h4></div></div>
+          <div class="col-md-3"><div class="card card-kpi p-3 bg-white shadow-sm border-0"><div class="small text-muted">Karantina Riksama</div><h4 id="kpiKarantina" class="fw-bold text-warning mb-0">0</h4></div></div>
+          <div class="col-md-3"><div class="card card-kpi p-3 bg-white shadow-sm border-0"><div class="small text-muted">Stok Minimum Alert</div><h4 id="kpiKritis" class="fw-bold text-danger mb-0">0 Item</h4></div></div>
+        </div>
+
+        <div class="card p-3 shadow-sm border-0">
+          <h6 class="fw-bold mb-2">Rekapitulasi Stok APD Periode Cut-Off Tanggal 1 s.d. Akhir Bulan</h6>
+          <div class="table-responsive">
+            <table class="table table-sm table-bordered table-hover align-middle">
+              <thead class="table-dark">
+                <tr>
+                  <th>Kode APD</th>
+                  <th>Nama & Spesifikasi APD</th>
+                  <th class="text-end">Stok Awal</th>
+                  <th class="text-end">Masuk (1–31)</th>
+                  <th class="text-end">Keluar (1–31)</th>
+                  <th class="text-end">Stok Akhir</th>
+                  <th class="text-end">Karantina Riksama</th>
+                  <th class="text-center">Status</th>
+                </tr>
+              </thead>
+              <tbody id="tblRekapBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 2: INPUT STOK MASUK & RIKSAMA (KRITERIA 6.1.6) -->
+      <div class="tab-pane fade" id="tabMasuk">
+        <div class="card p-4 shadow-sm border-0">
+          <h5 class="fw-bold text-primary mb-3">📥 Penerimaan APD Baru & Verifikasi Berita Acara Riksama (SMK3 6.1.6)</h5>
+          <form id="formMasuk" onsubmit="handleStokMasuk(event)">
+            <div class="row g-3">
+              <div class="col-md-3"><label class="form-label">Tanggal Masuk</label><input type="date" id="inTgl" class="form-control" required></div>
+              <div class="col-md-3"><label class="form-label">Nomor PP</label><input type="text" id="inNoPP" class="form-control" placeholder="PP-2026-012" required></div>
+              <div class="col-md-3"><label class="form-label">Nomor PO</label><input type="text" id="inNoPO" class="form-control" placeholder="PO-2026-008"></div>
+              <div class="col-md-3"><label class="form-label">Kode Order Kerja (OK)</label><select id="inKodeOK" class="form-select" onchange="syncUnitFromOK('in')" required></select></div>
+              <div class="col-md-4"><label class="form-label">Departemen</label><input type="text" id="inDept" class="form-control bg-light" readonly></div>
+              <div class="col-md-4"><label class="form-label">Unit Penempatan Kerja</label><input type="text" id="inUnit" class="form-control bg-light" readonly></div>
+              <div class="col-md-4"><label class="form-label">Kode & Jenis APD</label><select id="inKodeAPD" class="form-select" required></select></div>
+              <div class="col-md-3"><label class="form-label">Jumlah Masuk (Qty)</label><input type="number" id="inQty" class="form-control" min="1" required></div>
+              <div class="col-md-4"><label class="form-label">Upload Bukti Pembelian</label><input type="file" id="inFileBeli" class="form-control" accept=".pdf,.jpg,.jpeg,.png"></div>
+              <div class="col-md-5"><label class="form-label">Upload BA Riksama Barang</label><input type="file" id="inFileRiksama" class="form-control" accept=".pdf,.jpg,.jpeg,.png"></div>
+              <div class="col-12">
+                <div class="form-check">
+                  <input class="form-check-input" type="checkbox" id="inVerifHSE">
+                  <label class="form-check-label fw-bold text-success" for="inVerifHSE">
+                    Verifikasi Fungsi K3: Spesifikasi teknis, sertifikasi standar, dan kondisi fisik APD sesuai BA Riksama.
+                  </label>
+                </div>
+              </div>
+              <div class="col-12"><button type="submit" class="btn btn-success">💾 Simpan Penerimaan & Dokumen Riksama</button></div>
+            </div>
+          </form>
+        </div>
+      </div>
+
+      <!-- TAB 3: DISTRIBUSI APD & VALIDASI KUOTA/HIRADC/PENARIKAN LAMA -->
+      <div class="tab-pane fade" id="tabKeluar">
+        <div class="row g-3">
+          <div class="col-md-7">
+            <div class="card p-4 shadow-sm border-0">
+              <h5 class="fw-bold text-primary mb-3">📤 Distribusi APD Keluar & Validasi Kuota Penukaran</h5>
+              <form id="formKeluar" onsubmit="handleStokKeluar(event)">
+                <div class="row g-3">
+                  <div class="col-md-4">
+                    <label class="form-label">NIK Pekerja</label>
+                    <div class="input-group">
+                      <input type="text" id="outNIK" class="form-control" placeholder="Contoh: 100245" required>
+                      <button type="button" class="btn btn-outline-secondary" onclick="cekRiwayatNIK()">Cek</button>
+                    </div>
+                  </div>
+                  <div class="col-md-4"><label class="form-label">Nama Pekerja</label><input type="text" id="outNama" class="form-control bg-light" readonly></div>
+                  <div class="col-md-4"><label class="form-label">Unit Kerja / Kode OK</label><input type="text" id="outUnitOK" class="form-control bg-light" readonly></div>
+                  <input type="hidden" id="outKodeOKHidden">
+
+                  <div class="col-md-4"><label class="form-label">Tanggal Distribusi</label><input type="date" id="outTgl" class="form-control" required></div>
+                  <div class="col-md-5"><label class="form-label">Kode & Jenis APD</label><select id="outKodeAPD" class="form-select" required></select></div>
+                  <div class="col-md-3"><label class="form-label">Qty Keluar</label><input type="number" id="outQty" class="form-control" value="1" min="1" required></div>
+
+                  <div class="col-md-4">
+                    <label class="form-label">Jenis Transaksi</label>
+                    <select id="outJenis" class="form-select" required>
+                      <option value="BARU">Penerimaan Baru</option>
+                      <option value="TUKAR_RUTIN">Tukar Rutin (Kuota 1x/2x Thn)</option>
+                      <option value="RUSAK">Penggantian Rusak/Insiden</option>
+                    </select>
+                  </div>
+                  <div class="col-md-4">
+                    <label class="form-label">Status APD Lama (6.1.8)</label>
+                    <select id="outStatusLama" class="form-select">
+                      <option value="TIDAK_BERLAKU">Tidak Berlaku (Baru)</option>
+                      <option value="DITARIK_DIMUSNAHKAN">Ditarik & Dimusnahkan</option>
+                      <option value="DITARIK_KARANTINA">Ditarik & Dikarantina</option>
+                      <option value="HILANG_TERCATAT">Hilang (Berita Acara)</option>
+                    </select>
+                  </div>
+                  <div class="col-md-4"><label class="form-label">Foto APD Lama</label><input type="file" id="outFotoLama" class="form-control" accept="image/*"></div>
+                  <div class="col-md-6"><label class="form-label">Foto Tanda Terima</label><input type="file" id="outFotoTerima" class="form-control" accept="image/*"></div>
+                  <div class="col-md-6"><label class="form-label">Catatan Override HIRADC</label><input type="text" id="outOverride" class="form-control" placeholder="Wajib jika di luar matriks HIRADC unit"></div>
+                  <div class="col-12"><button type="submit" class="btn btn-primary">✅ Proses Distribusi APD</button></div>
+                </div>
+              </form>
+            </div>
+          </div>
+
+          <div class="col-md-5">
+            <div class="card p-3 shadow-sm border-0">
+              <h6 class="fw-bold">📜 Log Riwayat Penukaran & Kuota Pekerja</h6>
+              <div id="boxRiwayatPekerja" class="small text-muted">Masukkan NIK pekerja (misal <code>100245</code> di mode preview) lalu klik <b>Cek</b>.</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 4: REKAP PENARIKAN & PEMUSNAHAN APD LAMA (KRITERIA SMK3 6.1.8) -->
+      <div class="tab-pane fade" id="tabPenarikan">
+        <div class="card p-4 shadow-sm border-0">
+          <div class="d-flex justify-content-between align-items-center mb-3">
+            <h5 class="fw-bold text-dark mb-0">♻️ Rekapitulasi Penarikan & Pemusnahan APD Lama (SMK3 6.1.8)</h5>
+            <button type="button" onclick="loadRekapPenarikan()" class="btn btn-sm btn-outline-primary">🔄 Segarkan Data</button>
+          </div>
+          <div id="boxRingkasanStatusLama" class="mb-3 small"></div>
+          <div class="table-responsive">
+            <table class="table table-sm table-bordered table-striped small">
+              <thead class="table-dark">
+                <tr>
+                  <th>ID Keluar</th>
+                  <th>Tanggal</th>
+                  <th>NIK / Nama</th>
+                  <th>Unit / OK</th>
+                  <th>APD</th>
+                  <th>Jenis</th>
+                  <th>Qty</th>
+                  <th>Status APD Lama</th>
+                  <th>Bukti Foto</th>
+                </tr>
+              </thead>
+              <tbody id="tblPenarikanBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 5: CETAK PDF RESMI -->
+      <div class="tab-pane fade" id="tabPdf">
+        <div class="row g-3">
+          <div class="col-md-6">
+            <div class="card p-3 shadow-sm border-0">
+              <h6 class="fw-bold text-primary">📄 PDF Berita Acara Riksama (SMK3 6.1.6)</h6>
+              <div class="input-group input-group-sm mb-2">
+                <input type="text" id="pdfIdMasuk" class="form-control" placeholder="ID_Masuk (contoh: IN-20261201-080000)">
+                <button type="button" onclick="cetakPdfRiksama()" class="btn btn-success">Generate PDF</button>
+              </div>
+              <div id="hasilPdfRiksama" class="small mb-2"></div>
+              <div class="table-responsive" style="max-height:260px;">
+                <table class="table table-sm table-bordered small">
+                  <thead><tr><th>ID Masuk</th><th>OK / APD</th><th>Status</th><th>PDF</th></tr></thead>
+                  <tbody id="tblPdfMasuk"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <div class="col-md-6">
+            <div class="card p-3 shadow-sm border-0">
+              <h6 class="fw-bold text-primary">📄 PDF Bukti Serah Terima Distribusi APD</h6>
+              <div class="input-group input-group-sm mb-2">
+                <input type="text" id="pdfIdKeluar" class="form-control" placeholder="ID_Keluar (contoh: OUT-20261202-090000)">
+                <button type="button" onclick="cetakPdfBast()" class="btn btn-primary">Generate PDF</button>
+              </div>
+              <div id="hasilPdfBast" class="small mb-2"></div>
+              <div class="table-responsive" style="max-height:260px;">
+                <table class="table table-sm table-bordered small">
+                  <thead><tr><th>ID Keluar</th><th>NIK / Nama</th><th>APD</th><th>PDF</th></tr></thead>
+                  <tbody id="tblPdfKeluar"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 6: ADMIN IT K3 (KUOTA 1x/2x & AUDIT LOG) -->
+      <div class="tab-pane fade" id="tabAdmin">
+        <div class="card p-4 mb-3 shadow-sm border-0">
+          <h5 class="fw-bold text-dark mb-3">⚙️ Konfigurasi Kuota Penukaran APD (1x atau 2x dalam Setahun)</h5>
+          <div class="row g-2 align-items-end">
+            <div class="col-md-3">
+              <label class="form-label small fw-bold">Scope</label>
+              <select id="cfgScope" class="form-select form-select-sm">
+                <option value="GLOBAL">GLOBAL</option>
+                <option value="UNIT_KERJA">UNIT_KERJA</option>
+                <option value="KODE_OK">KODE_OK</option>
+                <option value="KODE_APD">KODE_APD</option>
+              </select>
+            </div>
+            <div class="col-md-3"><label class="form-label small fw-bold">Scope ID</label><input type="text" id="cfgScopeId" class="form-control form-control-sm" value="ALL"></div>
+            <div class="col-md-2"><label class="form-label small fw-bold">Tahun</label><input type="number" id="cfgTahun" class="form-control form-control-sm" value="2026"></div>
+            <div class="col-md-2">
+              <label class="form-label small fw-bold">Kuota / Tahun</label>
+              <select id="cfgKuota" class="form-select form-select-sm">
+                <option value="1">1x / Tahun</option>
+                <option value="2">2x / Tahun</option>
+              </select>
+            </div>
+            <div class="col-md-2"><button type="button" onclick="saveKuotaConfig()" class="btn btn-warning btn-sm w-100 fw-bold">Simpan</button></div>
+          </div>
+        </div>
+
+        <div class="card p-3 shadow-sm border-0">
+          <h6 class="fw-bold">🛡️ Audit Log Sistem</h6>
+          <div class="table-responsive" style="max-height: 300px;">
+            <table class="table table-sm table-striped small">
+              <thead><tr><th>Waktu</th><th>User</th><th>Role</th><th>Aksi</th><th>Detail</th></tr></thead>
+              <tbody id="tblAuditBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== TAMPILAN LAYAR TV LOBBY ==================== -->
+<div class="lobby-shell">
+  <div>
+    <div class="lobby-header">
+      <div>
+        <h4 class="mb-0 fw-bold">📺 POSKO & INFORMASI APD HSE K3 — SMK3 PP NO. 50/2012</h4>
+        <div class="small text-light opacity-75" id="lobbyClock">Memuat waktu...</div>
+      </div>
+      <button type="button" onclick="toggleLobbyMode(false)" class="btn btn-sm btn-warning fw-bold">← Kembali ke Dashboard</button>
+    </div>
+
+    <div class="container-fluid p-4">
+      <div class="row g-4">
+        <div class="col-lg-6">
+          <div class="card bg-dark text-white border-secondary h-100">
+            <div class="card-header fw-bold">🎬 Edukasi Keselamatan & Penggunaan APD</div>
+            <div class="card-body d-flex flex-column justify-content-center align-items-center text-center p-4">
+              <h5 id="lobbySlideTitle" class="text-warning fw-bold mb-2">Verifikasi Riksama Sebelum Distribusi (Kriteria 6.1.6)</h5>
+              <p id="lobbySlideDesc" class="mb-0 text-light">Pastikan setiap penerimaan APD baru telah melalui pemeriksaan fisik & kesesuaian standar sebelum diedarkan ke area pabrik.</p>
+            </div>
+          </div>
+        </div>
+        <div class="col-lg-6">
+          <div class="card bg-dark text-white border-secondary h-100">
+            <div class="card-header fw-bold">📋 Status Stok Kritis & Jadwal Penukaran Aktif</div>
+            <div class="card-body">
+              <div id="lobbyStatusList" class="small">Memuat ringkasan stok...</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="lobby-ticker">
+    <marquee id="lobbyMarquee" behavior="scroll" direction="left">
+      SELAMAT DATANG DI POSKO HSE K3 • WAJIB GUNAKAN APD SESUAI MATRIKS HIRADC UNIT KERJA • APD RUSAK/LAMA WAJIB DITARIK & DICATAT STATUS PEMUSNAHANNYA (SMK3 6.1.8) • ZERO ACCIDENT!
+    </marquee>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+  const HAS_GAS = (typeof google !== 'undefined' && google.script && google.script.run);
+
+  let MASTER_OK = [];
+  let MASTER_APD = [];
+  let LATEST_REKAP = [];
+
+  // Data contoh untuk preview langsung di Google AI Studio / browser tanpa backend GAS
+  const MOCK_DATA = {
+    user: { email: 'hafiz.maulana@hse-k3.local', role: 'ADMIN_IT_K3' },
+    masterOK: [
+      { Kode_OK: '34', Departemen: 'Produksi III A', Unit_Kerja: 'Unit #1400 Asam Sulfat', Mapping_Kode_APD_HIRADC: 'APD-PG-OPR-A.5.1, APD-PG-OPR-C.1.2, APD-PG-OPR-G.6.1' },
+      { Kode_OK: '86', Departemen: 'Fabrikasi & Alat Berat', Unit_Kerja: 'Bengkel Pengelasan & Permesinan', Mapping_Kode_APD_HIRADC: 'APD-PG-OPR-A.1.1, APD-PG-OPR-B.2.1, APD-PG-OPR-E.3.1' },
+      { Kode_OK: '771', Departemen: 'Keamanan, K3 & Operasional', Unit_Kerja: 'HSE & Operasional Lapangan', Mapping_Kode_APD_HIRADC: 'APD-PG-OPR-A.2.1, APD-PG-OPR-B.1.2, APD-PG-OPR-G.4.1' }
+    ],
+    masterAPD: [
+      { Kode_APD: 'APD-PG-OPR-A.2.1', Nama_Product: 'Helmet NSA Front Brim Yellow', Merk_Tipe: 'NSA', Stok_Awal_Migrasi: 45, Stok_Minimum_Alert: 10 },
+      { Kode_APD: 'APD-PG-OPR-A.5.1', Nama_Product: 'Acid Hood Blue Eagle NP312', Merk_Tipe: 'Blue Eagle NP312', Stok_Awal_Migrasi: 6, Stok_Minimum_Alert: 8 },
+      { Kode_APD: 'APD-PG-OPR-B.2.1', Nama_Product: 'Welding Glass Smoke 10 FW', Merk_Tipe: 'Aulekto 10 FW', Stok_Awal_Migrasi: 18, Stok_Minimum_Alert: 5 },
+      { Kode_APD: 'APD-PG-OPR-C.1.2', Nama_Product: 'Half Face Respirator GM 66 S', Merk_Tipe: 'Shigematsu GM 66 S', Stok_Awal_Migrasi: 4, Stok_Minimum_Alert: 6 }
+    ],
+    pekerja: {
+      '100245': { NIK: '100245', Nama_Pekerja: 'Rangga Dwiki', Departemen: 'Keamanan, K3 & Operasional', Unit_Kerja: 'HSE & Operasional Lapangan', Kode_OK: '771' },
+      '100310': { NIK: '100310', Nama_Pekerja: 'Choirul Hamzah', Departemen: 'Produksi III A', Unit_Kerja: 'Unit #1400 Asam Sulfat', Kode_OK: '34' }
+    },
+    keluar: [
+      {
+        ID_Keluar: 'OUT-20261202-090000',
+        Tanggal_Keluar: '2026-12-02',
+        NIK: '100245',
+        Nama_Pekerja: 'Rangga Dwiki',
+        Departemen: 'Keamanan, K3 & Operasional',
+        Unit_Kerja: 'HSE & Operasional Lapangan',
+        Kode_OK: '771',
+        Kode_APD: 'APD-PG-OPR-A.2.1',
+        Qty_Keluar: 1,
+        Jenis_Transaksi: 'TUKAR_RUTIN',
+        Sisa_Kuota_Tahun_Ini: 0,
+        Status_APD_Lama: 'DITARIK_DIMUSNAHKAN',
+        Link_Foto_APD_Lama: ''
+      }
+    ],
+    masuk: [
+      {
+        ID_Masuk: 'IN-20261201-080000',
+        Tanggal_Masuk: '2026-12-01',
+        Kode_OK: '34',
+        Kode_APD: 'APD-PG-OPR-A.5.1',
+        Qty_Masuk: 10,
+        Status_Riksama: 'LULUS_RIKSAMA',
+        Link_PDF: ''
+      }
+    ],
+    auditLog: [
+      { Timestamp: new Date().toISOString(), User_Email: 'hafiz.maulana@hse-k3.local', Role: 'ADMIN_IT_K3', Aksi: 'INIT_SYSTEM', Detail_JSON: '{"mode":"preview_ready"}' }
+    ]
+  };
+
+  window.onload = function() {
+    const now = new Date();
+    document.getElementById('fltBulan').value = now.toISOString().slice(0, 7);
+    document.getElementById('inTgl').value = now.toISOString().slice(0, 10);
+    document.getElementById('outTgl').value = now.toISOString().slice(0, 10);
+
+    const badge = document.getElementById('modeBadge');
+    if (HAS_GAS) {
+      badge.innerText = 'Terhubung Google Apps Script';
+      badge.className = 'badge bg-success text-white small';
+      google.script.run.withSuccessHandler(initUI).getInitialData();
+    } else {
+      badge.innerText = 'Mode Simulasi AI Studio';
+      badge.className = 'badge bg-warning text-dark small';
+      initUI(MOCK_DATA);
+    }
+
+    setInterval(updateLobbyClockAndSlides, 5000);
+    updateLobbyClockAndSlides();
+  };
+
+  function initUI(data) {
+    document.getElementById('userInfo').innerText = (data.user && data.user.email) || 'user@hse';
+    document.getElementById('userRoleBadge').innerText = (data.user && data.user.role) || 'ADMIN_IT_K3';
+    MASTER_OK = data.masterOK || [];
+    MASTER_APD = data.masterAPD || [];
+
+    const depts = [...new Set(MASTER_OK.map(o => o.Departemen).filter(Boolean))];
+    const units = [...new Set(MASTER_OK.map(o => o.Unit_Kerja).filter(Boolean))];
+
+    depts.forEach(d => document.getElementById('fltDept').innerHTML += `<option value="${esc(d)}">${esc(d)}</option>`);
+    units.forEach(u => document.getElementById('fltUnit').innerHTML += `<option value="${esc(u)}">${esc(u)}</option>`);
+
+    MASTER_OK.forEach(o => {
+      const opt = `<option value="${esc(o.Kode_OK)}">${esc(o.Kode_OK)} — ${esc(o.Unit_Kerja)}</option>`;
+      document.getElementById('fltOk').innerHTML += opt;
+      document.getElementById('inKodeOK').innerHTML += opt;
+    });
+
+    MASTER_APD.forEach(a => {
+      const opt = `<option value="${esc(a.Kode_APD)}">[${esc(a.Kode_APD)}] ${esc(a.Nama_Product)} (${esc(a.Merk_Tipe || '-')})</option>`;
+      document.getElementById('inKodeAPD').innerHTML += opt;
+      document.getElementById('outKodeAPD').innerHTML += opt;
+    });
+
+    syncUnitFromOK('in');
+    loadDashboard();
+  }
+
+  function syncUnitFromOK(prefix) {
+    const okVal = document.getElementById(prefix + 'KodeOK').value;
+    const found = MASTER_OK.find(o => String(o.Kode_OK) === String(okVal));
+    if (found) {
+      document.getElementById(prefix + 'Dept').value = found.Departemen || '';
+      document.getElementById(prefix + 'Unit').value = found.Unit_Kerja || '';
+    }
+  }
+
+  function buildLocalDashboard(bulan) {
+    const rekap = MASTER_APD.map(a => {
+      const awal = Number(a.Stok_Awal_Migrasi || 0);
+      const masuk = (MOCK_DATA.masuk || [])
+        .filter(m => m.Kode_APD === a.Kode_APD && m.Status_Riksama === 'LULUS_RIKSAMA')
+        .reduce((s, x) => s + Number(x.Qty_Masuk || 0), 0);
+      const karantina = (MOCK_DATA.masuk || [])
+        .filter(m => m.Kode_APD === a.Kode_APD && m.Status_Riksama === 'KARANTINA_BELUM_VERIF')
+        .reduce((s, x) => s + Number(x.Qty_Masuk || 0), 0);
+      const keluar = (MOCK_DATA.keluar || [])
+        .filter(k => k.Kode_APD === a.Kode_APD)
+        .reduce((s, x) => s + Number(x.Qty_Keluar || 0), 0);
+      const akhir = awal + masuk - keluar;
+      const minStok = Number(a.Stok_Minimum_Alert || 5);
+      return {
+        kode_apd: a.Kode_APD,
+        nama_product: a.Nama_Product,
+        merk_tipe: a.Merk_Tipe || '',
+        stok_awal: awal,
+        masuk_1_31: masuk,
+        keluar_1_31: keluar,
+        stok_akhir: akhir,
+        karantina_riksama: karantina,
+        status: akhir <= minStok ? 'CRITICAL LOW' : 'AMAN'
+      };
+    });
+    return { periode: bulan, rekap: rekap, auditLog: MOCK_DATA.auditLog.slice(-20).reverse() };
+  }
+
+  function loadDashboard() {
+    const bulan = document.getElementById('fltBulan').value;
+    const dept = document.getElementById('fltDept').value;
+    const unit = document.getElementById('fltUnit').value;
+    const ok = document.getElementById('fltOk').value;
+
+    const onSuccess = res => {
+      LATEST_REKAP = res.rekap || [];
+      let totMasuk = 0, totKeluar = 0, totKarantina = 0, totKritis = 0;
+      const tbody = document.getElementById('tblRekapBody');
+      tbody.innerHTML = '';
+
+      LATEST_REKAP.forEach(r => {
+        totMasuk += Number(r.masuk_1_31 || 0);
+        totKeluar += Number(r.keluar_1_31 || 0);
+        totKarantina += Number(r.karantina_riksama || 0);
+        if (r.status === 'CRITICAL LOW') totKritis++;
+
+        const badge = r.status === 'CRITICAL LOW'
+          ? '<span class="badge bg-danger">CRITICAL LOW</span>'
+          : '<span class="badge bg-success">AMAN</span>';
+
+        tbody.innerHTML += `<tr>
+          <td class="fw-bold">${esc(r.kode_apd)}</td>
+          <td>${esc(r.nama_product)} <span class="text-muted small">(${esc(r.merk_tipe || '')})</span></td>
+          <td class="text-end">${r.stok_awal}</td>
+          <td class="text-end text-success fw-bold">+${r.masuk_1_31}</td>
+          <td class="text-end text-primary fw-bold">-${r.keluar_1_31}</td>
+          <td class="text-end fw-bold">${r.stok_akhir}</td>
+          <td class="text-end text-warning fw-bold">${r.karantina_riksama}</td>
+          <td class="text-center">${badge}</td>
+        </tr>`;
+      });
+
+      document.getElementById('kpiMasuk').innerText = totMasuk;
+      document.getElementById('kpiKeluar').innerText = totKeluar;
+      document.getElementById('kpiKarantina').innerText = totKarantina;
+      document.getElementById('kpiKritis').innerText = totKritis + ' Item';
+
+      const auditBody = document.getElementById('tblAuditBody');
+      auditBody.innerHTML = (res.auditLog || []).map(a =>
+        `<tr><td>${esc(new Date(a.Timestamp).toLocaleString('id-ID'))}</td><td>${esc(a.User_Email)}</td><td>${esc(a.Role)}</td><td><b>${esc(a.Aksi)}</b></td><td><code>${esc(a.Detail_JSON)}</code></td></tr>`
+      ).join('');
+
+      renderLobbySummary();
+    };
+
+    if (HAS_GAS) {
+      google.script.run.withSuccessHandler(onSuccess).getRekapCutoffDashboard(bulan, dept, unit, ok);
+    } else {
+      onSuccess(buildLocalDashboard(bulan));
+    }
+  }
+
+  function cetakPdfRekapCutoff() {
+    const bulan = document.getElementById('fltBulan').value;
+    const dept = document.getElementById('fltDept').value;
+    const unit = document.getElementById('fltUnit').value;
+    const ok = document.getElementById('fltOk').value;
+
+    if (HAS_GAS) {
+      google.script.run
+        .withSuccessHandler(res => {
+          document.getElementById('boxPdfRekapLink').innerHTML = `<div class="alert alert-success py-1 mb-0">${esc(res.message)} <a href="${res.pdf_url}" target="_blank" class="fw-bold">Buka PDF (${esc(res.file_name)})</a></div>`;
+        })
+        .withFailureHandler(err => alert(err.message))
+        .generateRekapCutoffPdf(bulan, dept, unit, ok);
+    } else {
+      window.print();
+    }
+  }
+
+  function toBase64(file) {
+    return new Promise((resolve, reject) => {
+      if (!file) return resolve(null);
+      const reader = new FileReader();
+      reader.readAsDataURL(file);
+      reader.onload = () => resolve(reader.result);
+      reader.onerror = err => reject(err);
+    });
+  }
+
+  async function handleStokMasuk(e) {
+    e.preventDefault();
+    const fBeli = document.getElementById('inFileBeli').files[0];
+    const fRiksama = document.getElementById('inFileRiksama').files[0];
+
+    const payload = {
+      tanggal_masuk: document.getElementById('inTgl').value,
+      no_pp: document.getElementById('inNoPP').value,
+      no_po: document.getElementById('inNoPO').value,
+      kode_ok: document.getElementById('inKodeOK').value,
+      departemen: document.getElementById('inDept').value,
+      unit_kerja: document.getElementById('inUnit').value,
+      kode_apd: document.getElementById('inKodeAPD').value,
+      qty_masuk: Number(document.getElementById('inQty').value),
+      verified_hse: document.getElementById('inVerifHSE').checked,
+      nama_file_beli: fBeli ? fBeli.name : '',
+      file_bukti_beli: await toBase64(fBeli),
+      nama_file_riksama: fRiksama ? fRiksama.name : '',
+      file_ba_riksama: await toBase64(fRiksama)
+    };
+
+    if (HAS_GAS) {
+      google.script.run
+        .withSuccessHandler(res => { alert(res.message + '\nID: ' + res.id_masuk); document.getElementById('formMasuk').reset(); loadDashboard(); })
+        .withFailureHandler(err => alert('Gagal: ' + err.message))
+        .submitStokMasuk(payload);
+    } else {
+      const id = 'IN-' + Date.now();
+      const st = (payload.verified_hse && payload.nama_file_riksama) ? 'LULUS_RIKSAMA' : 'KARANTINA_BELUM_VERIF';
+      MOCK_DATA.masuk.push({ ID_Masuk: id, Tanggal_Masuk: payload.tanggal_masuk, Kode_OK: payload.kode_ok, Kode_APD: payload.kode_apd, Qty_Masuk: payload.qty_masuk, Status_Riksama: st, Link_PDF: '' });
+      alert('Simulasi tersimpan (' + id + ') — Status: ' + st);
+      document.getElementById('formMasuk').reset();
+      loadDashboard();
+    }
+  }
+
+  function cekRiwayatNIK() {
+    const nik = document.getElementById('outNIK').value.trim();
+    if (!nik) return alert('Isi NIK terlebih dahulu.');
+
+    const renderRiwayat = res => {
+      document.getElementById('outNama').value = res.pekerja.Nama_Pekerja || '';
+      document.getElementById('outUnitOK').value = `${res.pekerja.Unit_Kerja || ''} (OK: ${res.pekerja.Kode_OK || '-'})`;
+      document.getElementById('outKodeOKHidden').value = res.pekerja.Kode_OK || '';
+
+      let html = `<div class="alert alert-info py-2 mb-2"><b>${esc(res.pekerja.Nama_Pekerja)}</b> — ${esc(res.pekerja.Unit_Kerja)}</div>`;
+      if (!res.riwayat || res.riwayat.length === 0) {
+        html += '<p class="text-muted">Belum ada riwayat pengambilan APD.</p>';
+      } else {
+        html += '<ul class="list-group list-group-flush">';
+        res.riwayat.slice().reverse().forEach(r => {
+          html += `<li class="list-group-item px-0 py-1"><b>${esc(r.Kode_APD)}</b> (${esc(r.Jenis_Transaksi)}) — Sisa Kuota: <b>${esc(r.Sisa_Kuota_Tahun_Ini)}</b> | APD Lama: ${esc(r.Status_APD_Lama)}</li>`;
+        });
+        html += '</ul>';
+      }
+      document.getElementById('boxRiwayatPekerja').innerHTML = html;
+    };
+
+    if (HAS_GAS) {
+      google.script.run.withSuccessHandler(renderRiwayat).withFailureHandler(err => alert(err.message)).getRiwayatPekerja(nik);
+    } else {
+      const p = MOCK_DATA.pekerja[nik];
+      if (!p) return alert('NIK ' + nik + ' tidak ada di data simulasi. Coba NIK 100245 atau 100310.');
+      renderRiwayat({ pekerja: p, riwayat: MOCK_DATA.keluar.filter(k => k.NIK === nik) });
+    }
+  }
+
+  async function handleStokKeluar(e) {
+    e.preventDefault();
+    const fLama = document.getElementById('outFotoLama').files[0];
+    const fTerima = document.getElementById('outFotoTerima').files[0];
+
+    const req = {
+      nik: document.getElementById('outNIK').value.trim(),
+      kode_ok: document.getElementById('outKodeOKHidden').value,
+      tanggal_keluar: document.getElementById('outTgl').value,
+      kode_apd: document.getElementById('outKodeAPD').value,
+      qty_keluar: Number(document.getElementById('outQty').value),
+      jenis_transaksi: document.getElementById('outJenis').value,
+      status_apd_lama: document.getElementById('outStatusLama').value,
+      alasan_override_hiradc: document.getElementById('outOverride').value.trim(),
+      file_foto_apd_lama: await toBase64(fLama),
+      file_tanda_terima: await toBase64(fTerima)
+    };
+
+    if (HAS_GAS) {
+      google.script.run
+        .withSuccessHandler(res => { alert(`${res.message}\nID: ${res.id_keluar}\nSisa Kuota: ${res.sisa_kuota}`); cekRiwayatNIK(); loadDashboard(); })
+        .withFailureHandler(err => alert('Validasi Gagal: ' + err.message))
+        .submitStokKeluar(req);
+    } else {
+      const p = MOCK_DATA.pekerja[req.nik];
+      if (!p) return alert('NIK belum dicek / tidak terdaftar di simulasi.');
+      if ((req.jenis_transaksi === 'TUKAR_RUTIN' || req.jenis_transaksi === 'RUSAK') && req.status_apd_lama === 'TIDAK_BERLAKU') {
+        return alert('Wajib pilih Status APD Lama untuk TUKAR_RUTIN atau RUSAK.');
+      }
+      const idOut = 'OUT-' + Date.now();
+      MOCK_DATA.keluar.push({
+        ID_Keluar: idOut, Tanggal_Keluar: req.tanggal_keluar, NIK: p.NIK, Nama_Pekerja: p.Nama_Pekerja,
+        Departemen: p.Departemen, Unit_Kerja: p.Unit_Kerja, Kode_OK: p.Kode_OK, Kode_APD: req.kode_apd,
+        Qty_Keluar: req.qty_keluar, Jenis_Transaksi: req.jenis_transaksi, Sisa_Kuota_Tahun_Ini: 0,
+        Status_APD_Lama: req.status_apd_lama, Link_Foto_APD_Lama: ''
+      });
+      alert('Simulasi distribusi berhasil dicatat (' + idOut + ').');
+      cekRiwayatNIK();
+      loadDashboard();
+    }
+  }
+
+  function loadRekapPenarikan() {
+    const bulan = document.getElementById('fltBulan').value;
+    const dept = document.getElementById('fltDept').value;
+    const unit = document.getElementById('fltUnit').value;
+    const ok = document.getElementById('fltOk').value;
+
+    const renderPenarikan = res => {
+      const ring = res.ringkasan_status || {};
+      document.getElementById('boxRingkasanStatusLama').innerHTML = Object.keys(ring).length === 0
+        ? '<span class="text-muted">Belum ada catatan penarikan/pemusnahan APD lama pada periode filter ini.</span>'
+        : Object.entries(ring).map(([k, v]) => `<span class="badge bg-secondary me-2">${esc(k)}: ${v} unit</span>`).join('');
+
+      document.getElementById('tblPenarikanBody').innerHTML = (res.items || []).map(r => `<tr>
+        <td>${esc(r.id_keluar)}</td>
+        <td>${esc(r.tanggal)}</td>
+        <td>${esc(r.nik)} — ${esc(r.nama)}</td>
+        <td>${esc(r.unit_kerja)} (${esc(r.kode_ok)})</td>
+        <td><b>${esc(r.kode_apd)}</b> — ${esc(r.nama_apd)}</td>
+        <td>${esc(r.jenis_transaksi)}</td>
+        <td>${r.qty}</td>
+        <td><span class="badge bg-warning text-dark">${esc(r.status_apd_lama)}</span></td>
+        <td>${r.foto_apd_lama ? `<a href="${r.foto_apd_lama}" target="_blank">Lihat Foto</a>` : '-'}</td>
+      </tr>`).join('');
+    };
+
+    if (HAS_GAS) {
+      google.script.run.withSuccessHandler(renderPenarikan).getRekapPenarikanApdLama(bulan, dept, unit, ok);
+    } else {
+      const items = MOCK_DATA.keluar.filter(k => k.Status_APD_Lama && k.Status_APD_Lama !== 'TIDAK_BERLAKU').map(k => ({
+        id_keluar: k.ID_Keluar, tanggal: k.Tanggal_Keluar, nik: k.NIK, nama: k.Nama_Pekerja,
+        unit_kerja: k.Unit_Kerja, kode_ok: k.Kode_OK, kode_apd: k.Kode_APD, nama_apd: k.Kode_APD,
+        jenis_transaksi: k.Jenis_Transaksi, qty: k.Qty_Keluar, status_apd_lama: k.Status_APD_Lama, foto_apd_lama: ''
+      }));
+      const ring = {};
+      items.forEach(i => ring[i.status_apd_lama] = (ring[i.status_apd_lama] || 0) + i.qty);
+      renderPenarikan({ periode: bulan, ringkasan_status: ring, items: items });
+    }
+  }
+
+  function loadDaftarPdf() {
+    document.getElementById('tblPdfMasuk').innerHTML = (MOCK_DATA.masuk || []).map(m => `<tr>
+      <td><a href="#" onclick="document.getElementById('pdfIdMasuk').value='${esc(m.ID_Masuk)}';return false;">${esc(m.ID_Masuk)}</a></td>
+      <td>${esc(m.Kode_OK)} / ${esc(m.Kode_APD)}</td>
+      <td>${esc(m.Status_Riksama)}</td>
+      <td><button type="button" class="btn btn-link btn-sm p-0" onclick="cetakPdfRiksama('${esc(m.ID_Masuk)}')">Buat</button></td>
+    </tr>`).join('');
+
+    document.getElementById('tblPdfKeluar').innerHTML = (MOCK_DATA.keluar || []).map(k => `<tr>
+      <td><a href="#" onclick="document.getElementById('pdfIdKeluar').value='${esc(k.ID_Keluar)}';return false;">${esc(k.ID_Keluar)}</a></td>
+      <td>${esc(k.NIK)} — ${esc(k.Nama_Pekerja)}</td>
+      <td>${esc(k.Kode_APD)}</td>
+      <td><button type="button" class="btn btn-link btn-sm p-0" onclick="cetakPdfBast('${esc(k.ID_Keluar)}')">Buat</button></td>
+    </tr>`).join('');
+  }
+
+  function cetakPdfRiksama(idOverride) {
+    const id = idOverride || document.getElementById('pdfIdMasuk').value.trim();
+    if (!id) return alert('Masukkan ID_Masuk terlebih dahulu.');
+    if (HAS_GAS && typeof generateBaRiksamaPdf === 'function') {
+      google.script.run.withSuccessHandler(res => {
+        document.getElementById('hasilPdfRiksama').innerHTML = `<div class="alert alert-success py-1">${esc(res.message)} <a href="${res.pdf_url}" target="_blank" class="fw-bold">Buka PDF</a></div>`;
+      }).withFailureHandler(err => alert(err.message)).generateBaRiksamaPdf(id);
+    } else {
+      document.getElementById('hasilPdfRiksama').innerHTML = `<div class="alert alert-info py-1">Mode preview: BA Riksama untuk <b>${esc(id)}</b> siap dicetak (akan tersimpan ke Drive saat terhubung Apps Script).</div>`;
+    }
+  }
+
+  function cetakPdfBast(idOverride) {
+    const id = idOverride || document.getElementById('pdfIdKeluar').value.trim();
+    if (!id) return alert('Masukkan ID_Keluar terlebih dahulu.');
+    if (HAS_GAS && typeof generateBastDistribusiPdf === 'function') {
+      google.script.run.withSuccessHandler(res => {
+        document.getElementById('hasilPdfBast').innerHTML = `<div class="alert alert-success py-1">${esc(res.message)} <a href="${res.pdf_url}" target="_blank" class="fw-bold">Buka PDF</a></div>`;
+      }).withFailureHandler(err => alert(err.message)).generateBastDistribusiPdf(id);
+    } else {
+      document.getElementById('hasilPdfBast').innerHTML = `<div class="alert alert-info py-1">Mode preview: BAST Distribusi untuk <b>${esc(id)}</b> siap dicetak (akan tersimpan ke Drive saat terhubung Apps Script).</div>`;
+    }
+  }
+
+  function saveKuotaConfig() {
+    const scope = document.getElementById('cfgScope').value;
+    const scopeId = document.getElementById('cfgScopeId').value;
+    const tahun = document.getElementById('cfgTahun').value;
+    const kuota = document.getElementById('cfgKuota').value;
+
+    if (HAS_GAS) {
+      google.script.run.withSuccessHandler(res => { alert(res.message); loadDashboard(); }).withFailureHandler(err => alert(err.message)).updateKuotaTukar(scope, scopeId, tahun, kuota);
+    } else {
+      alert('Simulasi: Kuota ' + kuota + 'x/tahun (' + scope + ' / ' + tahun + ') tersimpan.');
+    }
+  }
+
+  function toggleLobbyMode(enable) {
+    document.body.classList.toggle('lobby-mode', Boolean(enable));
+    renderLobbySummary();
+  }
+
+  let slideIdx = 0;
+  const LOBBY_SLIDES = [
+    { title: 'Verifikasi Riksama Sebelum Distribusi (Kriteria 6.1.6)', desc: 'Pastikan setiap penerimaan APD baru telah melalui pemeriksaan fisik & kesesuaian standar sebelum diedarkan ke area pabrik.' },
+    { title: 'Kesesuaian APD dengan Matriks HIRADC Unit Kerja (Kriteria 6.1.7)', desc: 'Gunakan pelindung pernapasan, mata, kepala, dan kaki sesuai potensi bahaya proses & Kode OK masing-masing unit kerja.' },
+    { title: 'Penarikan & Pemusnahan APD Lama (Kriteria 6.1.8)', desc: 'APD rusak, kedaluwarsa, atau hasil penukaran rutin wajib ditarik dan dicatat statusnya agar tidak dipakai kembali.' }
+  ];
+
+  function updateLobbyClockAndSlides() {
+    const clockEl = document.getElementById('lobbyClock');
+    if (clockEl) {
+      clockEl.innerText = new Date().toLocaleString('id-ID', { dateStyle: 'full', timeStyle: 'medium' }) + ' WIB';
+    }
+    const s = LOBBY_SLIDES[slideIdx % LOBBY_SLIDES.length];
+    const tEl = document.getElementById('lobbySlideTitle');
+    const dEl = document.getElementById('lobbySlideDesc');
+    if (tEl && dEl) {
+      tEl.innerText = s.title;
+      dEl.innerText = s.desc;
+    }
+    slideIdx++;
+  }
+
+  function renderLobbySummary() {
+    const el = document.getElementById('lobbyStatusList');
+    if (!el) return;
+    const kritis = (LATEST_REKAP || []).filter(r => r.status === 'CRITICAL LOW');
+    if (kritis.length === 0) {
+      el.innerHTML = '<div class="alert alert-success mb-0">Seluruh item APD pada periode cut-off berada dalam status <b>AMAN</b>.</div>';
+    } else {
+      el.innerHTML = '<div class="fw-bold text-danger mb-2">⚠️ Item Stok CRITICAL LOW:</div><ul class="list-group list-group-flush">' +
+        kritis.map(k => `<li class="list-group-item bg-dark text-white border-secondary px-1 py-2"><b>${esc(k.kode_apd)}</b> — ${esc(k.nama_product)} (Stok Akhir: <span class="text-danger fw-bold">${k.stok_akhir}</span>)</li>`).join('') +
+        '</ul>';
+    }
+  }
+
+  function esc(val) {
+    return String(val == null ? '' : val)
+      .replace(/&/g, '&')
+      .replace(/</g, '<')
+      .replace(/>/g, '>')
+      .replace(/"/g, '"');
+  }
+</script>
+</body>
+</html>
